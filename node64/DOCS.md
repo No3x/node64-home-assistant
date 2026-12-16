@@ -10,10 +10,11 @@ The add-on uses host networking so services can bind directly to the Home Assist
 | --- | --- | --- |
 | 80 | TCP | HTTP proxy and certificate validation |
 | 443 | TCP | HTTPS proxy |
+| 443 | UDP | Optional direct HTTP/3 (QUIC) for PROXY64 |
 | 53 | TCP and UDP | DNS64 |
 | 8080 | TCP | Node64 administration |
 
-Keep the administration port and DNS service restricted to trusted networks. Forward ports 80 and 443 on your router only when public access is intended. Configure clients or your router to use the Home Assistant host as DNS if you want to use DNS64.
+Keep the administration port and DNS service restricted to trusted networks. For direct public access, forward only the ports and protocols you intend to use. With CDN64 tunnel modes 1 or 2, no inbound router port forwards are required. Allow outbound UDP or TCP connectivity to the CDN64 servers on port 7844 or 443. Configure clients or your router to use the Home Assistant host as DNS if you want to use DNS64.
 
 ## Web interface and ingress
 
