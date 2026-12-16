@@ -25,4 +25,4 @@ Node64 stores its persistent data in the add-on’s `/data` directory. Back up t
 
 ## Updates
 
-The container image is published for amd64 and aarch64 on GHCR. Home Assistant installs the version specified in `config.yaml`.
+Home Assistant shows available Node64 updates on the add-on page. Back up the add-on before installing an update. Images are available for amd64 and aarch64.
