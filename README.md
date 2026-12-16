@@ -19,3 +19,9 @@ Home Assistant discovers each add-on in its own directory. `node64/` contains th
 GitHub Actions builds amd64 and aarch64 images in parallel and publishes a multi-architecture manifest to GHCR after both builds succeed. Pull requests build without publishing.
 
 For a release, bump the quoted `version` in `node64/config.yaml`. The workflow reads this version and passes it to the Docker build automatically. Update the upstream Node64 image tag in `node64/Dockerfile` only when upgrading Node64 itself. Push to main and wait for the workflow to succeed. Never commit Node64 data, credentials or certificate keys.
+
+## Automatic upstream updates
+
+The [upstream check](.github/workflows/check-upstream.yml) runs every six hours and can also be started manually from GitHub Actions. It checks Docker Hub for newer stable `x64gmbh/node64` version tags with Linux amd64 and arm64 images. When one is available, it updates the pinned image and add-on version, commits to `main`, and triggers the parallel build and GHCR publication.
+
+The first add-on revision for a new upstream version is `<upstream-version>-1`. The workflow requires permission to push to `main` and dispatch Actions workflows. If branch protection blocks the push or dispatch fails, resolve the reported error and run the build workflow manually if needed. Updates are published automatically; review upstream release notes before installing them in Home Assistant.
