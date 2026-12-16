@@ -18,4 +18,4 @@ Home Assistant discovers each add-on in its own directory. `node64/` contains th
 
 GitHub Actions builds amd64 and aarch64 images in parallel and publishes a multi-architecture manifest to GHCR after both builds succeed. Pull requests build without publishing.
 
-For a release, update the upstream image tag in `node64/Dockerfile` if needed and bump the quoted `version` in `node64/config.yaml`. Push to main and wait for the workflow to succeed. Never commit Node64 data, credentials or certificate keys.
+For a release, bump the quoted `version` in `node64/config.yaml`. The workflow reads this version and passes it to the Docker build automatically. Update the upstream Node64 image tag in `node64/Dockerfile` only when upgrading Node64 itself. Push to main and wait for the workflow to succeed. Never commit Node64 data, credentials or certificate keys.
