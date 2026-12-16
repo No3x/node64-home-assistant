@@ -1,0 +1,18 @@
+name: Node64
+version: "1.7.29-5"
+slug: node64_local
+description: "Node64 mit PROXY64, DNS64 und DynDNS64"
+url: https://github.com/No3x/node64-home-assistant
+image: ghcr.io/no3x/node64-home-assistant
+arch:
+  - amd64
+  - aarch64
+startup: services
+boot: auto
+init: false
+options: {}
+schema: false
+host_network: true
+webui: "https://[HOST]:[PORT:8080]"
+watchdog: "http://[HOST]:[PORT:8080]/api/health"
+tmpfs: true
