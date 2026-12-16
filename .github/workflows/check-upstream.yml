@@ -1,0 +1,77 @@
+name: Check Node64 upstream releases
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: node64-upstream-check
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check Docker Hub for a newer stable release
+        id: check
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          from pathlib import Path
+
+          dockerfile = Path("node64/Dockerfile")
+          config = Path("node64/config.yaml")
+          docker_text = dockerfile.read_text()
+          config_text = config.read_text()
+          base = re.search(r"^FROM x64gmbh/node64:([0-9]+[.][0-9]+[.][0-9]+)$", docker_text, re.M)
+          version = re.search(r'^version: "([^"\n]+)"$', config_text, re.M)
+          if not base or not version:
+              raise SystemExit("Cannot read pinned upstream or add-on version")
+
+          releases = {}
+          for page in range(1, 21):
+              url = f"https://hub.docker.com/v2/repositories/x64gmbh/node64/tags?page_size=100&page={page}"
+              request = urllib.request.Request(url, headers={"User-Agent": "node64-ha-release-check"})
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  data = json.load(response)
+              for tag in data["results"]:
+                  name = tag["name"]
+                  if re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", name):
+                      releases[name] = {(i.get("os"), i.get("architecture")) for i in tag.get("images", [])}
+              if not data.get("next"):
+                  break
+          else:
+              raise SystemExit("Docker Hub tag pagination limit exceeded")
+
+          if not releases:
+              raise SystemExit("No stable version tags found")
+          latest = max(releases, key=lambda v: tuple(map(int, v.split("."))))
+          current = base.group(1)
+          newer = tuple(map(int, latest.split("."))) > tuple(map(int, current.split(".")))
+          if newer and not {("linux", "amd64"), ("linux", "arm64")} <= releases[latest]:
+              raise SystemExit(f"{latest} does not yet include both required architectures")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"changed={str(newer).lower()}\n")
+              output.write(f"release={latest}\n")
+          print(f"Pinned upstream: {current}; latest stable: {latest}")
+          if newer:
+              dockerfile.write_text(docker_text[:base.start(1)] + latest + docker_text[base.end(1):])
+              config.write_text(config_text[:version.start(1)] + latest + "-1" + config_text[version.end(1):])
+          PY
+      - name: Commit and publish the version update
+        if: steps.check.outputs.changed == 'true'
+        env:
+          RELEASE: ${{ steps.check.outputs.release }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add node64/Dockerfile node64/config.yaml
+          git commit -m "Update Node64 to ${RELEASE}"
+          git push origin HEAD:main
+          gh workflow run build.yml --ref main
