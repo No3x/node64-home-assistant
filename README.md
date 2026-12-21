@@ -24,6 +24,12 @@ After a successful publication from `main`, the release workflow creates `v<vers
 
 For a release, bump the quoted `version` in `node64/config.yaml`. The workflow reads this version and passes it to the Docker build automatically. Update the upstream Node64 image tag in `node64/Dockerfile` only when upgrading Node64 itself. Push to main and wait for the workflow to succeed. Never commit Node64 data, credentials or certificate keys.
 
+## Testing a branch
+
+An authorized maintainer can run **Build and publish Node64** on a `test-*` branch with **publish_candidate** enabled. The candidate version in `node64/config.yaml` must be numerically newer than the version on `main`. Both architectures are built and published under that candidate version. These tags may be rebuilt while testing. A branch build does not create a stable Git tag or GitHub Release.
+
+Add `https://github.com/No3x/node64-home-assistant#test-net-admin` to Home Assistant's app repositories to install that branch. Branch repositories have separate app IDs and separate data directories. Back up the stable app and transfer a copy of its data before testing. Because Node64 uses host networking, stop one instance before starting the other. Keep automatic updates disabled on the test app. Returning to the stable app may briefly interrupt DNS and proxy services.
+
 ## Automatic upstream updates
 
 The [upstream check](.github/workflows/check-upstream.yml) runs every six hours and can also be started manually from GitHub Actions. It checks Docker Hub for newer stable `x64gmbh/node64` version tags with Linux amd64 and arm64 images. When one is available, it updates the pinned image and add-on version, commits to `main`, and triggers the parallel build and GHCR publication.
