@@ -18,6 +18,10 @@ Home Assistant discovers each add-on in its own directory. `node64/` contains th
 
 GitHub Actions builds amd64 and aarch64 images in parallel and publishes a multi-architecture manifest to GHCR after both builds succeed. Pull requests build without publishing.
 
+Home Assistant installs the GHCR image named by `image` in `node64/config.yaml`, using its `version` as the container tag. Git tags and GitHub Releases provide source snapshots and release notes. They are optional for installation.
+
+After a successful publication from `main`, the release workflow creates `v<version>` on the exact commit used for the build and publishes a GitHub Release with links to the image build and upstream release notes. Failed builds and pull requests do not create releases. Reruns preserve existing tags and releases. Reusing a version for a different published commit causes the release workflow to fail, so bump the version for each new release.
+
 For a release, bump the quoted `version` in `node64/config.yaml`. The workflow reads this version and passes it to the Docker build automatically. Update the upstream Node64 image tag in `node64/Dockerfile` only when upgrading Node64 itself. Push to main and wait for the workflow to succeed. Never commit Node64 data, credentials or certificate keys.
 
 ## Automatic upstream updates
