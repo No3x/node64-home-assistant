@@ -1,0 +1,67 @@
+name: Publish GitHub release
+on:
+  workflow_run:
+    workflows: ["Build and publish Node64"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: node64-github-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' &&
+      contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Tag the published commit and create its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_URL: ${{ github.event.workflow_run.html_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(awk -F '"' '/^version:/ {print $2}' node64/config.yaml)
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+-[0-9]+$ ]]
+          tag="v$version"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            actual=$(git rev-parse "$tag^{commit}")
+            if [[ "$actual" != "$PUBLISHED_SHA" ]]; then
+              echo "::error::Tag $tag already identifies another commit. Bump the add-on version."
+              exit 1
+            fi
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$PUBLISHED_SHA"
+          fi
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          upstream="${version%-*}"
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          Node64 Home Assistant add-on $version, based on upstream Node64 $upstream.
+
+          Container image for amd64 and aarch64:
+          `ghcr.io/no3x/node64-home-assistant:$version`
+
+          Install or update through the Home Assistant app store.
+          Home Assistant selects the image tag from `node64/config.yaml`.
+
+          [Upstream release notes](https://github.com/ipv64net/node64/releases/tag/v$upstream)
+          · [Successful image build]($BUILD_URL)
+          EOF
+          gh release create "$tag" --verify-tag --title "Node64 $version" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes
