@@ -20,9 +20,9 @@ GitHub Actions builds amd64 and aarch64 images in parallel and publishes a multi
 
 Home Assistant installs the GHCR image named by `image` in `node64/config.yaml`, using its `version` as the container tag. Git tags and GitHub Releases provide source snapshots and release notes. They are optional for installation.
 
-After a successful publication from `main`, the release workflow creates `v<version>` on the exact commit used for the build and publishes a GitHub Release with links to the image build and upstream release notes. Failed builds and pull requests do not create releases. Reruns preserve existing tags and releases. Reusing a version for a different published commit causes the release workflow to fail, so bump the version for each new release.
+After a successful publication from `main`, the release workflow creates `v<version>` on the exact commit used for the build and publishes a GitHub Release with links to the image build and upstream release notes. Failed builds and pull requests do not create releases. Reruns preserve existing tags and releases.
 
-For a release, bump the quoted `version` in `node64/config.yaml`. The workflow reads this version and passes it to the Docker build automatically. Update the upstream Node64 image tag in `node64/Dockerfile` only when upgrading Node64 itself. Push to main and wait for the workflow to succeed. Never commit Node64 data, credentials or certificate keys.
+The build reads `version` from `node64/config.yaml`. When its tag belongs to another commit, the workflow increments the numeric add-on revision, commits the change to `main`, and dispatches a new build. The original run skips publication. An unused version is kept. This requires permission to push to `main` and dispatch Actions. Update the upstream image tag in `node64/Dockerfile` when upgrading Node64 itself. Never commit Node64 data, credentials or certificate keys.
 
 ## Testing a branch
 

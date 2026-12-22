@@ -6,6 +6,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: node64-github-release
   cancel-in-progress: false
@@ -19,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,9 +33,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
           BUILD_URL: ${{ github.event.workflow_run.html_url }}
+          BUILD_ID: ${{ github.event.workflow_run.id }}
         shell: bash
         run: |
           set -euo pipefail
+          published=$(gh api --paginate "repos/$GH_REPO/actions/runs/$BUILD_ID/jobs" --jq '.jobs[] | select(.name == "publish" and .conclusion == "success") | .id')
+          if [[ -z "$published" ]]; then
+            echo "No image was published by this run; skipping the release."
+            exit 0
+          fi
           version=$(awk -F '"' '/^version:/ {print $2}' node64/config.yaml)
           [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+-[0-9]+$ ]]
           tag="v$version"
@@ -55,10 +63,10 @@ jobs:
           Node64 Home Assistant add-on $version, based on upstream Node64 $upstream.
 
           Container image for amd64 and aarch64:
-          `ghcr.io/no3x/node64-home-assistant:$version`
+          \`ghcr.io/no3x/node64-home-assistant:$version\`
 
           Install or update through the Home Assistant app store.
-          Home Assistant selects the image tag from `node64/config.yaml`.
+          Home Assistant selects the image tag from \`node64/config.yaml\`.
 
           [Upstream release notes](https://github.com/ipv64net/node64/releases/tag/v$upstream)
           · [Successful image build]($BUILD_URL)

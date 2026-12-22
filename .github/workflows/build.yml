@@ -16,9 +16,59 @@ permissions:
   packages: write
 concurrency:
   group: node64-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      ready: ${{ steps.version.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Allocate an unused add-on revision
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(awk -F '"' '/^version:/ {print $2}' node64/config.yaml)
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+-[0-9]+$ ]]
+          tag="v$version"
+          if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$(git rev-parse "$tag^{commit}")" == "$(git rev-parse HEAD)" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          upstream="${version%-*}"
+          revision=$((10#${version##*-} + 1))
+          while git show-ref --verify --quiet "refs/tags/v$upstream-$revision"; do
+            revision=$((revision + 1))
+          done
+          next="$upstream-$revision"
+          sed -i "s/^version: \"$version\"$/version: \"$next\"/" node64/config.yaml
+          grep -Fxq "version: \"$next\"" node64/config.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add node64/config.yaml
+          git commit -m "Bump add-on revision to $next"
+          git push origin HEAD:main
+          gh workflow run build.yml --ref main
+          echo "ready=false" >> "$GITHUB_OUTPUT"
   prepare:
+    needs: version
+    if: >-
+      always() && (needs.version.result == 'skipped' ||
+      (needs.version.result == 'success' && needs.version.outputs.ready == 'true'))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
