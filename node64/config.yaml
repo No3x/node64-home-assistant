@@ -1,5 +1,5 @@
 name: Node64
-version: "1.7.30-3"
+version: "1.7.30-4"
 slug: node64
 description: "Node64 with PROXY64, DNS64 and DynDNS64"
 url: https://github.com/No3x/node64-home-assistant
