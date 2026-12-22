@@ -1,5 +1,5 @@
 name: Node64
-version: "1.7.30-1"
+version: "1.7.30-2"
 slug: node64
 description: "Node64 with PROXY64, DNS64 and DynDNS64"
 url: https://github.com/No3x/node64-home-assistant
@@ -13,6 +13,8 @@ init: false
 options: {}
 schema: false
 host_network: true
+privileged:
+  - NET_ADMIN
 webui: "http://[HOST]:[PORT:8080]"
 watchdog: "http://[HOST]:[PORT:8080]/api/health"
 tmpfs: true
