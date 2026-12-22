@@ -156,3 +156,16 @@ jobs:
           IMAGE: ghcr.io/no3x/node64-home-assistant
         run: |
           docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-aarch64"
+  release:
+    needs: publish
+    if: always() && !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch release for the published build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run release.yml --ref main -f published_sha="$GITHUB_SHA" -f build_id="$GITHUB_RUN_ID"
